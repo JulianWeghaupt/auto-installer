@@ -1,23 +1,64 @@
 #!/bin/bash
 
+source "$(dirname "$0")/check_config_file.sh"
+source "$(dirname "$0")/helpers.sh"
+source "$(dirname "$0")/use_pacman.sh"
+
+requested_packages=()
+
 check_binary() {
-    if which "$1" > /dev/null 2>&1; then
+    if command -v "$1" > /dev/null 2>&1; then
         echo true
     else
         echo false
     fi
 }
 
-print_found_binaries() {
-	if [ "$1" = true ]; then
-	    echo "binary for $2 found"
-	else
-	    echo "no binary for $2 found" 
-	fi
+show_help() {
+    echo "Usage: $0 [OPTIONS]"
+    echo ""
+    echo "Options:"
+    echo "  -h       Show this help message"
+    echo "  -f PATH  Use given Config file"
 }
 
-HAS_PACMAN=$(check_binary pacman)
-HAS_FLATPAK=$(check_binary flatpak)
+unknown_flag() {
+    echo "Error: Unknown option: $1"
+    echo "Use -h for help."
+    exit 1
+}
 
-print_found_binaries "$HAS_PACMAN" pacman
-print_found_binaries "$HAS_FLATPAK" flatpak
+# Handle execution without parameters
+if [ $# -eq 0 ]; then
+    echo "Error: No parameters provided."
+    show_help
+    exit 1
+fi
+
+# Parse arguments
+while getopts ":hf:" opt; do
+    case "$opt" in
+        h)
+            show_help
+            exit 0
+            ;;
+
+        f)
+            CONFIG_FILE="$OPTARG"
+            load_config "$CONFIG_FILE"
+            ;;
+
+        \?)
+            unknown_flag "-$OPTARG"
+            ;;
+
+        :)
+            echo "Error: Option -$OPTARG requires an argument."
+            exit 1
+            ;;
+    esac
+done
+
+sanitize_packages
+download_with_pacman "${requested_packages[@]}"
+
